@@ -36,6 +36,16 @@ RETRY_BASE = 2.0
 DEFAULT_RPM = 30
 
 
+def _default_date() -> str:
+    d = os.environ.get("ALIASWATCH_DATE", "").strip()
+    if d:
+        # Fail loudly on a malformed value rather than silently filing a day
+        # under a wrong or invented date.
+        datetime.strptime(d, "%Y-%m-%d")
+        return d
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+
 @dataclass
 class ModelSpec:
     key: str            # stable slug used in the public record, e.g. "claude-sonnet"
@@ -52,6 +62,14 @@ class ModelSpec:
     # hosted services like Groq, and guessing wrong would either leak local
     # data into the record or refuse to sign a real measurement.
     local: bool = False
+    # Reasoning models spend budget on hidden tokens before emitting content.
+    # Too low a cap yields an empty response that looks like a refusal.
+    max_tokens: int = 8192
+    # Reasoning models on OpenAI-compatible endpoints ignore the legacy
+    # max_tokens and will spend the entire budget on hidden reasoning,
+    # returning empty content. They need max_completion_tokens, and an
+    # explicit reasoning_effort so thinking does not crowd out the answer.
+    reasoning: bool = False
 
 
 # ---------------------------------------------------------------------------
@@ -72,26 +90,30 @@ class ModelSpec:
 # ---------------------------------------------------------------------------
 
 MODELS = [
-    # --- Google, free tier at aistudio.google.com/apikey -------------------
-    ModelSpec("gemini-flash-latest", "Gemini Flash (latest)", "google",
-              "gemini-flash-latest", env_key="GEMINI_API_KEY", rpm=10,
-              note="floating alias - repointed by Google without announcement"),
-    ModelSpec("gemini-2.5-flash", "Gemini 2.5 Flash", "google",
-              "gemini-2.5-flash", env_key="GEMINI_API_KEY", rpm=10,
-              note="pinned version - the control for the alias above"),
-
     # --- Groq, free tier at console.groq.com/keys --------------------------
     ModelSpec("groq-gpt-oss-120b", "GPT-OSS 120B (Groq)", "openai_compat",
               "openai/gpt-oss-120b", base_url="https://api.groq.com/openai/v1",
-              env_key="GROQ_API_KEY", rpm=25,
-              note="open weights - paired with the Cerebras entry below"),
+              env_key="GROQ_API_KEY", rpm=25, reasoning=True,
+              note="open weights", max_tokens=8192),
     ModelSpec("groq-gpt-oss-20b", "GPT-OSS 20B (Groq)", "openai_compat",
               "openai/gpt-oss-20b", base_url="https://api.groq.com/openai/v1",
-              env_key="GROQ_API_KEY", rpm=25),
-    ModelSpec("groq-qwen3-27b", "Qwen3.8 27B (Groq)", "openai_compat",
-              "qwen/qwen3.8-27b", base_url="https://api.groq.com/openai/v1",
-              env_key="GROQ_API_KEY", rpm=25),
+              env_key="GROQ_API_KEY", rpm=25, reasoning=True, max_tokens=4096),
 
+    # --- Not in the index. Measured and removed, not untried. --------------
+    # Gemini free tier cannot sustain 166 items/day; runs came back as gaps.
+    # groq-qwen3-27b: daily quota exhausted before the battery completes.
+    # Re-add only after a week of clean data on the two above. Until then the
+    # index has no pinned-vs-floating control; that is a known limitation,
+    # stated on the methodology page, not an accident.
+    # ModelSpec("gemini-flash-latest", "Gemini Flash (latest)", "google",
+    #           "gemini-flash-latest", env_key="GEMINI_API_KEY", rpm=10,
+    #           note="floating alias - repointed by Google without announcement"),
+    # ModelSpec("gemini-2.5-flash", "Gemini 2.5 Flash", "google",
+    #           "gemini-2.5-flash", env_key="GEMINI_API_KEY", rpm=10,
+    #           note="pinned version - the control for the alias above"),
+    # ModelSpec("groq-qwen3-27b", "Qwen3.8 27B (Groq)", "openai_compat",
+    #           "qwen/qwen3.8-27b", base_url="https://api.groq.com/openai/v1",
+    #           env_key="GROQ_API_KEY", rpm=25, reasoning=True),
 
     # --- Paid. Uncomment when a budget exists. -----------------------------
     # ModelSpec("claude-sonnet", "Claude Sonnet", "anthropic",
@@ -173,7 +195,7 @@ def _http_post(url, headers, payload, timeout=120):
 def call_anthropic(spec, item, key):
     payload = {
         "model": spec.alias,
-        "max_tokens": 1024,
+        "max_tokens": spec.max_tokens,
         "temperature": 0,
         "messages": [{"role": "user", "content": item["prompt"]}],
     }
@@ -198,6 +220,11 @@ def call_openai(spec, item, key, base_url=None):
         "seed": 20260902,
         "messages": [{"role": "user", "content": item["prompt"]}],
     }
+    if spec.reasoning:
+        payload["max_completion_tokens"] = spec.max_tokens
+        payload["reasoning_effort"] = "low"
+    else:
+        payload["max_tokens"] = spec.max_tokens
     if item.get("tools"):
         payload["tools"] = [
             {"type": "function",
@@ -223,7 +250,7 @@ def call_openai(spec, item, key, base_url=None):
 
 def call_google(spec, item, key):
     parts = {"contents": [{"role": "user", "parts": [{"text": item["prompt"]}]}],
-             "generationConfig": {"temperature": 0, "maxOutputTokens": 1024}}
+             "generationConfig": {"temperature": 0, "maxOutputTokens": spec.max_tokens}}
     if item.get("tools"):
         parts["tools"] = [{"functionDeclarations": [
             {"name": t["name"], "description": t["description"],
@@ -336,14 +363,34 @@ def run_model(spec: ModelSpec, battery: dict, date: str, dry_run=False,
     if done and progress:
         print(f"  resuming from checkpoint: {len(done)} items already graded")
 
+    if done and not dry_run:
+        # A checkpoint carries the date in its path, so a mismatch cannot
+        # happen here - but a run that *crosses* UTC midnight can still end up
+        # spanning two dates if the caller recomputed "today" between the
+        # crash and the resume. Record the wall-clock date the checkpoint was
+        # started under and refuse to mix.
+        stamp = ckpt.with_suffix(".started")
+        if stamp.exists():
+            started_on = stamp.read_text().strip()
+            if started_on != date:
+                raise SystemExit(
+                    f"checkpoint for {spec.key} was started on {started_on} but "
+                    f"this run is filing under {date}. A day must be one date.\n"
+                    f"  resume that day:  --date {started_on}\n"
+                    f"  or discard it:    --no-resume"
+                )
+    if not dry_run:
+        ckpt.parent.mkdir(parents=True, exist_ok=True)
+        stamp = ckpt.with_suffix(".started")
+        if not stamp.exists():
+            stamp.write_text(date + "\n")
+
     items = [i for i in battery["items"]
              if not (i["family"] == "tool_call" and not spec.supports_tools)]
     total = len(items)
     records = []
     errors = 0
     started = time.monotonic()
-    if not dry_run:
-        ckpt.parent.mkdir(parents=True, exist_ok=True)
 
     for n, item in enumerate(items, 1):
         if item["id"] in done:
@@ -453,9 +500,10 @@ def save(run: dict):
     (d / f"{run['model']}.json").write_text(json.dumps(run, indent=1, ensure_ascii=False))
     (d / f"{run['model']}.summary.json").write_text(
         json.dumps(summarise(run), indent=1, ensure_ascii=False))
-    ck = d / f".{run['model']}.partial.jsonl"
-    if ck.exists():
-        ck.unlink()
+    for suffix in (".partial.jsonl", ".partial.started"):
+        p = d / f".{run['model']}{suffix}"
+        if p.exists():
+            p.unlink()
 
 
 def main():
@@ -470,7 +518,7 @@ def main():
         pass
     ap = argparse.ArgumentParser(
         description="Run the sealed battery against model aliases.")
-    ap.add_argument("--date", default=datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+    ap.add_argument("--date", default=_default_date())
     ap.add_argument("--models", default="")
     ap.add_argument("--battery", default="v1")
     ap.add_argument("--dry-run", action="store_true",

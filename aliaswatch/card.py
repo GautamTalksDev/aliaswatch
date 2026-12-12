@@ -52,6 +52,23 @@ def esc(s):
     return (str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
 
 
+def moved_count(last: dict) -> int:
+    """Items that failed in flagged families.
+
+    Day objects from `site.build_models` have no top-level `fails`; the count
+    lives per family. Reading a missing field would print `0 of 166` on the
+    days the card exists to report.
+    """
+    flagged = last.get("flagged") or []
+    fams = last.get("families") or {}
+    n = 0
+    for fam in flagged:
+        info = fams.get(fam) or {}
+        if "fails" in info:
+            n += int(info["fails"])
+    return n
+
+
 def card_svg(model_label, alias, status, day_run, flagged, moved, total,
              date_str, battery_sha, days):
     if status == "changed":
@@ -143,10 +160,10 @@ def main():
                 run += 1
             else:
                 break
-        moved = last.get("fails", 0)
+        moved = moved_count(last)
         svg = card_svg(m["label"], m["alias"], last["status"], run,
                        last.get("flagged", []),
-                       moved if isinstance(moved, int) else 0, 166,
+                       moved, 166,
                        last["date"], sha, days)
         p = OUT / f"{m['key']}-{last['date']}.svg"
         p.write_text(svg)

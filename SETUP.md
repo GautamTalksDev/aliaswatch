@@ -72,7 +72,7 @@ Nothing here requires a paid key to develop against. Prove the pipeline works
 on your own machine first:
 
 ```bash
-python3 tests/test_all.py                        # 70 tests, no network
+python3 tests/test_all.py                        # graders, detector, crash recovery; no network
 python3 -m aliaswatch.local --days 40 --clean    # simulate a record
 python3 -m aliaswatch.site --local
 python3 -m http.server 8080 --directory dist/local
@@ -88,9 +88,10 @@ one model honestly than to wait until you can afford three.
 | Secret | Purpose |
 |---|---|
 | `ALIASWATCH_SIGNING_SEED` | signs the daily log head |
-| `ANTHROPIC_API_KEY` | provider access |
-| `OPENAI_API_KEY` | provider access |
-| `GEMINI_API_KEY` | provider access |
+| `GROQ_API_KEY` | the two models currently in the public index |
+
+`GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, and `OPENAI_API_KEY` are not needed until
+those specs are uncommented in `aliaswatch/runner.py`.
 
 ## 4. Repository settings
 

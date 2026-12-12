@@ -3,7 +3,12 @@
 Nothing here is legal advice. It is a plain description of how this project is
 licensed, what it claims, and what it deliberately does not claim. If AliasWatch
 ever earns revenue or receives a legal complaint, a qualified lawyer in the
-operator's jurisdiction should review this page.
+operator's jurisdiction should review this page. For the Groq Services Agreement
+that currently governs the measured API, the counterparty's governing law is
+California and controlling United States federal law, with exclusive venue in
+Santa Clara County, California (see §5). That is the law most likely to apply
+to a dispute with Groq; it is not automatically the law that would apply to a
+defamation claim by a third party.
 
 ---
 
@@ -147,9 +152,81 @@ terms prohibit publishing comparative results, that provider must be removed
 from the public index rather than measured in violation of its terms.** This is
 a launch blocker, not a nicety.
 
-Model outputs are archived and republished as evidence. Providers generally
-assign output rights to the user; that assignment is what makes the archive
-publishable. This must be confirmed per provider before that provider is added.
+For a hosted third-party model, "the provider" is two parties. The host's
+services agreement is not the last word: Groq's §4.1 requires compliance with
+the applicable AI Model Terms, which control solely with respect to use of that
+model. Adding a model therefore means reading (1) the host agreement, (2) any
+AUP incorporated by reference, and (3) the model publisher's own licence and
+usage policy. A benchmarking restriction in (3) would override (1).
+
+Model outputs are archived and republished as evidence. That is only lawful
+where the operator holds the rights in those outputs. This must be confirmed
+per provider before that provider is added; the Groq confirmation is below.
+
+### Groq (the current index) — read 8 September 2026
+
+The public index is two Groq-hosted OpenAI open-weight aliases:
+`openai/gpt-oss-120b` and `openai/gpt-oss-20b`. Groq's website Terms of Use
+govern groq.com, not GroqCloud. The documents that apply are:
+
+| Document | Where | Role |
+|---|---|---|
+| Groq Services Agreement (last modified 22 June 2026) | [console.groq.com/docs/legal/services-agreement](https://console.groq.com/docs/legal/services-agreement) | the customer contract |
+| Acceptable Use & Responsible AI Policy (effective 15 October 2025) | [console.groq.com/docs/legal/ai-policy](https://console.groq.com/docs/legal/ai-policy) | incorporated; ranks above the Agreement on conflict (Agreement §17.11) |
+| gpt-oss AI Model Terms | Apache 2.0 + [USAGE_POLICY](https://github.com/openai/gpt-oss/blob/main/USAGE_POLICY) | control for use of these two models (Agreement §4.1) |
+
+Groq defines AI Model Terms as living at `console.groq.com/docs/models`. That
+page, and the per-model pages for both gpt-oss aliases, are a catalogue: they
+do not contain licence text or a link to OpenAI's terms. The terms that
+actually govern the weights are OpenAI's, published with the models.
+
+**Comparative publication.** None of the three documents prohibits benchmarking
+or publishing comparative results. That is the clause that would have removed
+Groq from the index, and it is not there.
+
+**Output rights (the assignment §5 requires).** Inputs and Outputs are Customer
+Data (Agreement definitions). As between the parties, Customer retains all
+Intellectual Property Rights in Customer Data, including Inputs and Outputs
+(§8.1). Groq may not use Inputs or Outputs to train or fine-tune any AI Model
+Services or other models unless Customer explicitly grants permission (§4.2).
+Archiving and republishing the raw responses as evidence is supported by that
+text. gpt-oss itself is Apache 2.0; its USAGE_POLICY is one sentence requiring
+compliance with applicable law. Neither restricts publication of generated
+text.
+
+**AUP.** No benchmarking or publication ban. The clauses that do apply: do not
+exceed published rate limits or register multiple accounts to do so; do not
+burden or interfere with the service; do not circumvent abuse protections.
+The daily run is sized to stay inside Groq's documented free-tier and RPM
+budget (25 requests/minute, 166 items × two models).
+
+**Noted, not currently fatal.**
+
+- **§6.3(e) (competition).** Customer will not use the Cloud Services to
+  develop or improve offerings that are similar to or compete with the Cloud
+  Services. The free public index is a measurement record, not an inference
+  service. Revisit this clause before any paid AliasWatch tier that itself
+  sold inference, which SETUP.md already flags for a trademark search.
+- **§6.3(d)(iii) (fee avoidance).** Customer will not access the Cloud Services
+  in a manner intended to avoid incurring Fees. That targets metering
+  circumvention, not advertised free-tier use; §5.1 expressly contemplates
+  fee-free access based on usage limits. The daily job is a production
+  workload run indefinitely on the free tier, sized to remain inside those
+  limits. That is not a breach as written. It is recorded here so the
+  sentence is thought about in advance, not in a reply.
+- **§6.3(f) (provenance).** Customer must not alter watermarks, digital
+  signatures, or other provenance metadata on Output. AliasWatch stores the
+  API response verbatim, so this is met by construction.
+
+**Governing law.** For a customer domiciled in the Americas, Asia, or Oceania,
+the Groq Contracting Party is Groq LLC; governing law is California and
+controlling United States federal law; exclusive jurisdiction is the state and
+federal courts in Santa Clara County, California (§16.2). That is the
+counterparty's forum, and it is the one most relevant to §3 if Groq were the
+complainant.
+
+Re-read these three documents before adding any further Groq-hosted model, and
+on any material update to the Services Agreement, AUP, or gpt-oss licence.
 
 ---
 

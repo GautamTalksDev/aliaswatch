@@ -107,11 +107,21 @@ identically here. AliasWatch reports that the thing you call by that name behave
 differently. It does not and cannot say why, and it never asserts that a provider
 swapped a model.
 
+**The index currently contains no pinned control.** The original design paired
+each floating alias with a version-pinned name so a move of the alias could be
+told apart from a move of the underlying version. The public index is presently
+two Groq open-weight aliases with no pinned counterpart: the Gemini pair could
+not complete 166 items/day on the free tier without becoming a gap. That
+comparison is a known limitation, not an accident, and will be restored when a
+pinned name can be measured daily without turning the day into a hole.
+
 **It is not reproducible by re-running the model.** Yesterday's endpoint is gone.
 Reproducibility here means: every raw response is archived, and re-running the
 published graders over those archives returns these exact numbers on any machine,
 at any future date. That is the only reproducibility claim AliasWatch makes, and it
-is the one that matters for an audit.
+is the one that matters for an audit. Responses are stored exactly as returned,
+including any provenance metadata, digital signatures, or watermarks, and are
+never edited for publication.
 
 **Gaps are gaps.** A day with more than 5% transport errors is recorded as a gap,
 not as data. A hole in the record is honest; an incomplete day published as a

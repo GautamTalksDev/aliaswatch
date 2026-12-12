@@ -100,7 +100,7 @@ bug to be closed.
 The site is static behind a CDN. The runner is the cost surface: a bug causing
 retry storms could burn the API budget.
 
-Mitigations: bounded retries (4) with exponential backoff, per-run item cap
+Mitigations: bounded retries (6) with exponential backoff, per-run item cap
 fixed by the sealed battery, a single daily scheduled run with a concurrency
 group preventing overlap, and a hard failure that opens an issue rather than
 silently retrying.

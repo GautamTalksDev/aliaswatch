@@ -5,7 +5,6 @@ on:
     - cron: "0 11 * * *"   # 07:00 ET, margin to publish by 09:00 ET
   workflow_dispatch:
 
-# Least privilege by default; the one job that needs to write says so.
 permissions:
   contents: read
 
@@ -16,7 +15,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: write
       issues: write
@@ -31,6 +30,12 @@ jobs:
         with:
           python-version: "3.12"
 
+      # The date is computed exactly once. Every later step reuses it, so a run
+      # that crosses UTC midnight still files as a single day.
+      - name: Pin the date for this run
+        id: day
+        run: echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
       # Both gates run before any provider call. If the battery seal is broken
       # or detection has regressed, the day is skipped rather than recorded
       # with a detector we can no longer describe honestly.
@@ -42,17 +47,16 @@ jobs:
 
       - name: Run battery
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: python3 -m aliaswatch.runner
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          ALIASWATCH_DATE: ${{ steps.day.outputs.date }}
+        run: python3 -m aliaswatch.runner --date "$ALIASWATCH_DATE" --quiet
 
       # The seed is passed by environment only - never on a command line, where
       # it would appear in process listings and job logs.
       - name: Sign and append the day
         env:
           ALIASWATCH_SIGNING_SEED: ${{ secrets.ALIASWATCH_SIGNING_SEED }}
-        run: python3 -m aliaswatch.log append "$(date -u +%Y-%m-%d)"
+        run: python3 -m aliaswatch.log append "${{ steps.day.outputs.date }}"
 
       - name: Re-verify chain after appending
         run: python3 -m aliaswatch.log verify
@@ -67,7 +71,8 @@ jobs:
           git config user.name  "aliaswatch-bot"
           git config user.email "bot@users.noreply.github.com"
           git add results dist
-          git diff --staged --quiet || git commit -m "record $(date -u +%Y-%m-%d)"
+          git diff --staged --quiet || git commit -m "record ${{ steps.day.outputs.date }}"
+          git pull --rebase --autostash
           git push
 
       # A silent failure is worse than a loud one: a gap nobody notices becomes
@@ -77,10 +82,10 @@ jobs:
         uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
         with:
           script: |
-            const day = new Date().toISOString().slice(0, 10);
+            const day = "${{ steps.day.outputs.date }}";
             await github.rest.issues.create({
               owner: context.repo.owner,
               repo: context.repo.repo,
               title: `daily run failed ${day}`,
-              body: `Run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}\n\nThis day will appear as a gap in the record unless re-run. Do not backfill it silently - a gap is honest, an invented day is not.`
+              body: `Run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}\n\nThis day will appear as a gap in the record unless re-run. Do not backfill it silently - a gap is honest, an invented day is not.\n\nTo re-run this exact day: \`ALIASWATCH_DATE=${day} python3 -m aliaswatch.runner --date ${day}\``
             });

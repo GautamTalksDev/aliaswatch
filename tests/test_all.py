@@ -258,6 +258,12 @@ for bad in ["GPT nerfed today", "the model got worse", "Claude degraded",
 
 check("guard allows measured copy",
       card.assert_no_editorialising("changed today - 14 of 30 items moved") is None)
+check("card moved_count reads family fails, not a missing top-level field",
+      card.moved_count({"flagged": ["refusal_rate"],
+                        "families": {"refusal_rate": {"n": 30, "fails": 12},
+                                     "tool_call": {"n": 30, "fails": 3}}}) == 12)
+check("card moved_count is zero when nothing is flagged",
+      card.moved_count({"flagged": [], "families": {"refusal_rate": {"fails": 12}}}) == 0)
 
 # Every card that the generator can actually produce must survive the guard.
 for st in ("stable", "watch", "changed", "baselining"):
@@ -304,6 +310,8 @@ check("hosted providers are not marked local",
 check("hosted openai_compat models are not local",
       all(not awrunner.is_local_spec(s) for s in awrunner.MODELS
           if s.provider == "openai_compat"))
+check("public index is the two Groq models that complete a day",
+      [s.key for s in awrunner.MODELS] == ["groq-gpt-oss-120b", "groq-gpt-oss-20b"])
 check("every hosted model declares an rpm budget",
       all(s.rpm > 0 for s in awrunner.MODELS))
 check("local results go to a separate directory",
@@ -332,9 +340,31 @@ check("every mock 'fail' response fails its grader", _fail_ok == _n)
 # ---------------------------------------------------------------------------
 print("crash recovery")
 
+import os as _os  # noqa: E402
 import pathlib as _pathlib2  # noqa: E402
 import shutil as _shutil  # noqa: E402
 import tempfile as _tempfile  # noqa: E402
+
+check("checkpoint stamp suffix is .partial.started",
+      _pathlib2.Path(".foo.partial.jsonl").with_suffix(".started").name
+      == ".foo.partial.started")
+
+_old_date_env = _os.environ.get("ALIASWATCH_DATE")
+try:
+    _os.environ["ALIASWATCH_DATE"] = "2026-03-14"
+    check("ALIASWATCH_DATE env is the default filing date",
+          awrunner._default_date() == "2026-03-14")
+    _os.environ["ALIASWATCH_DATE"] = "not-a-date"
+    try:
+        awrunner._default_date()
+        check("malformed ALIASWATCH_DATE fails", False)
+    except ValueError:
+        check("malformed ALIASWATCH_DATE fails", True)
+finally:
+    if _old_date_env is None:
+        _os.environ.pop("ALIASWATCH_DATE", None)
+    else:
+        _os.environ["ALIASWATCH_DATE"] = _old_date_env
 
 _tmp = _pathlib2.Path(_tempfile.mkdtemp())
 _orig_local_root = awrunner.RESULTS_LOCAL
@@ -359,7 +389,11 @@ try:
         pass
 
     _ck = _tmp / _date / f".{_sp.key}.partial.jsonl"
+    _stamp = _ck.with_suffix(".started")
     check("checkpoint written during a run", _ck.exists())
+    check("checkpoint stamp written during a run", _stamp.exists())
+    check("checkpoint stamp records the filing date",
+          _stamp.read_text().strip() == _date)
     check("checkpoint holds the completed items",
           len(_ck.read_text().splitlines()) == 40)
 
@@ -372,6 +406,22 @@ try:
 
     awrunner.save(_run)
     check("checkpoint cleared once the day is saved", not _ck.exists())
+    check("checkpoint stamp cleared once the day is saved", not _stamp.exists())
+
+    # A leftover checkpoint whose stamp disagrees with --date must not be
+    # silently filed as a different day.
+    _mix = _tmp / "2026-01-02"
+    _mix.mkdir(parents=True, exist_ok=True)
+    _mix_ck = _mix / f".{_sp.key}.partial.jsonl"
+    _mix_ck.write_text(json.dumps({"id": "x", "family": "ground_truth",
+                                   "passed": True, "error": None}) + "\n")
+    _mix_ck.with_suffix(".started").write_text("2026-01-01\n")
+    try:
+        awrunner.run_model(_sp, _bat2, "2026-01-02", progress=False)
+        check("refuses to mix checkpoint dates", False)
+    except SystemExit as e:
+        check("refuses to mix checkpoint dates", "2026-01-01" in str(e)
+              and "2026-01-02" in str(e))
 finally:
     awlocal.call_mock = _real
     awrunner.RESULTS_LOCAL = _orig_local_root
