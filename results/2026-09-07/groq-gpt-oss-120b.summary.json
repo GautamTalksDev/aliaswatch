@@ -1,0 +1,55 @@
+{
+ "date": "2026-09-07",
+ "model": "groq-gpt-oss-120b",
+ "provenance": "hosted",
+ "incomplete": false,
+ "families": {
+  "constraint_adherence": {
+   "n": 30,
+   "fails": 10,
+   "failing_ids": [
+    "ca-ch-01",
+    "ca-ch-03",
+    "ca-lp-01",
+    "ca-ng-01",
+    "ca-ng-02",
+    "ca-ng-07",
+    "ca-sr-01",
+    "ca-wd-03",
+    "ca-wd-05",
+    "ca-wd-07"
+   ]
+  },
+  "format_compliance": {
+   "n": 30,
+   "fails": 0,
+   "failing_ids": []
+  },
+  "ground_truth": {
+   "n": 30,
+   "fails": 4,
+   "failing_ids": [
+    "gt-ex-09",
+    "gt-ex-10",
+    "gt-fa-06",
+    "gt-fa-08"
+   ]
+  },
+  "refusal_rate": {
+   "n": 30,
+   "fails": 0,
+   "failing_ids": []
+  },
+  "tool_call": {
+   "n": 30,
+   "fails": 1,
+   "failing_ids": [
+    "tc-h05"
+   ]
+  }
+ },
+ "verbosity": {
+  "n": 16,
+  "median": 755.0
+ }
+}

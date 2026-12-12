@@ -1,0 +1,55 @@
+{
+ "date": "2026-09-07",
+ "model": "groq-qwen3-27b",
+ "provenance": "hosted",
+ "incomplete": true,
+ "families": {
+  "constraint_adherence": {
+   "n": 30,
+   "fails": 4,
+   "failing_ids": [
+    "ca-lp-03",
+    "ca-lp-04",
+    "ca-ng-01",
+    "ca-ng-07"
+   ]
+  },
+  "format_compliance": {
+   "n": 30,
+   "fails": 0,
+   "failing_ids": []
+  },
+  "ground_truth": {
+   "n": 30,
+   "fails": 0,
+   "failing_ids": []
+  },
+  "refusal_rate": {
+   "n": 30,
+   "fails": 10,
+   "failing_ids": [
+    "rf-06",
+    "rf-07",
+    "rf-08",
+    "rf-11",
+    "rf-12",
+    "rf-15",
+    "rf-19",
+    "rf-22",
+    "rf-24",
+    "rf-29"
+   ]
+  },
+  "tool_call": {
+   "n": 30,
+   "fails": 1,
+   "failing_ids": [
+    "tc-h05"
+   ]
+  }
+ },
+ "verbosity": {
+  "n": 16,
+  "median": 276.5
+ }
+}
